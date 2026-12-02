@@ -110,6 +110,20 @@ public), and everything built for Firebase goes to `output/firebase/` (also git-
 }
 ```
 
+7. **After the first deploy: let the website reach the data function (once).** Firebase normally does this by
+   letting "all users" call the function, which organizations with *domain-restricted sharing* block (the deploy
+   then ends with "Unable to set the invoker for the IAM policy"). Switch off Cloud Run's own access check for this
+   one function instead. The function still refuses every request without a verified sign-in from the allowed
+   domain. Open Google Cloud Shell for the project
+   (<https://console.cloud.google.com/?cloudshell=true>, pick the project at the top) and run, with your project ID:
+
+```bash
+gcloud run services update pegasusdata --region=asia-southeast1 --project=YOUR-PROJECT-ID --no-invoker-iam-check
+```
+
+   If that is refused because of an organization policy, a Google Workspace admin has to allow it for this
+   project. Then run the deploy again; later deploys keep the setting.
+
 ### Deploy, and every data update after that
 
 Put the new exports in `data/` and run:

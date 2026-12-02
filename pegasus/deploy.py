@@ -145,9 +145,14 @@ def main(argv=None) -> int:
     print("\nChecking the live site…", flush=True)
     ok, detail = check_live(pid)
     if not ok:
-        print(f"\nThe deploy command finished, but https://{pid}.web.app/api/data is not working ({detail}).\n"
-              "Scroll up for an error from Firebase (for example while 'analyzing source code'), fix it, and run the "
-              "deploy again.", file=sys.stderr)
+        if detail.startswith("HTTP 403"):
+            print(f"\nThe site is deployed, but the website can't reach the data function yet ({detail}): its Cloud Run\n"
+                  "access check is still on. Switch it off once (README, Firebase site, step 7). In Google Cloud Shell:\n\n"
+                  f"  gcloud run services update pegasusdata --region={settings['region']} --project={pid} "
+                  "--no-invoker-iam-check\n\nThen run this deploy again.", file=sys.stderr)
+        else:
+            print(f"\nThe deploy command finished, but https://{pid}.web.app/api/data is not working ({detail}).\n"
+                  "Scroll up for an error from Firebase, fix it, and run the deploy again.", file=sys.stderr)
         return 1
     print(f"\nDeployed and checked: {detail}.\n"
           f"Open https://{pid}.web.app and sign in with your @{settings['allowed_domain']} Google account.")
