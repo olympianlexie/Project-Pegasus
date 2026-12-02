@@ -58,3 +58,9 @@ def test_live_check_needs_a_json_401(monkeypatch):
     assert deploy.check_live("p", tries=1)[0]
     monkeypatch.setattr(deploy.urllib.request, "urlopen", fake(404, "text/html"))
     assert not deploy.check_live("p", tries=1, wait=0)[0]
+
+
+def test_function_uses_modular_admin_api():
+    # firebase-admin 14 removed admin.auth(); calling it made every sign-in look "expired".
+    src = (firebase_site.HERE / "functions" / "index.js").read_text(encoding="utf-8")
+    assert "admin.auth(" not in src and "require('firebase-admin/auth')" in src

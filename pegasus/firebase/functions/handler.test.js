@@ -17,7 +17,12 @@ const tokens = {
   lookalike: { email: 'someone@notexample.com', email_verified: true },
 };
 const handler = makeHandler({
-  verifyIdToken: async (t) => { if (!tokens[t]) throw new Error('bad token'); return tokens[t]; },
+  verifyIdToken: async (t) => {
+    if (t === 'crash') throw new TypeError('admin.auth is not a function');
+    if (t === 'old') throw Object.assign(new Error('expired'), { code: 'auth/id-token-expired' });
+    if (!tokens[t]) throw Object.assign(new Error('bad token'), { code: 'auth/argument-error' });
+    return tokens[t];
+  },
   allowedDomain: 'example.com', dataPath,
 });
 
@@ -49,4 +54,14 @@ test('gzip when accepted', async () => {
   const r = await call({ Authorization: 'Bearer good', 'Accept-Encoding': 'gzip, br' });
   assert.strictEqual(r.headers['content-encoding'], 'gzip');
   assert.strictEqual(JSON.parse(zlib.gunzipSync(r.body)).naps.id[0], 'ABC001 LP1 NP1');
+});
+test('expired token -> 401 asking to sign in again', async () => {
+  const r = await call({ Authorization: 'Bearer old' });
+  assert.strictEqual(r.code, 401);
+  assert.match(r.body.error, /expired/);
+});
+test('server fault -> 500, not reported as an expired sign-in', async () => {
+  const r = await call({ Authorization: 'Bearer crash' });
+  assert.strictEqual(r.code, 500);
+  assert.doesNotMatch(r.body.error, /expired/);
 });

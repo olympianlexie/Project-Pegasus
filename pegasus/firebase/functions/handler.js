@@ -19,7 +19,21 @@ function makeHandler({ verifyIdToken, allowedDomain, dataPath }) {
     try {
       claims = await verifyIdToken(m[1]);
     } catch (e) {
-      return res.status(401).json({ error: 'Your sign-in has expired. Reload the page and sign in again.' });
+      const code = (e && e.code) || '';
+      if (String(code).startsWith('auth/')) {
+        // A bad or old token: the person needs to sign in again.
+        console.warn('pegasusData: sign-in token rejected', code, e && e.message);
+        const expired = code === 'auth/id-token-expired' || code === 'auth/id-token-revoked';
+        return res.status(401).json({
+          error: expired ? 'Your sign-in has expired. Reload the page and sign in again.'
+            : 'Your sign-in could not be verified. Sign out, then sign in again.',
+          code,
+        });
+      }
+      // Anything else is a fault on the server, not the user's sign-in.
+      console.error('pegasusData: could not verify sign-in', e);
+      return res.status(500).json({ error: 'The server could not check your sign-in. Try again in a minute; '
+        + 'if it keeps happening, the server log for pegasusData has the details.', code: 'server-error' });
     }
     const email = String(claims.email || '').toLowerCase();
     if (claims.email_verified !== true || !email.endsWith('@' + domain)) {

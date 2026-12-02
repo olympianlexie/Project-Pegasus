@@ -1,11 +1,15 @@
 'use strict';
 const path = require('path');
 const { onRequest } = require('firebase-functions/v2/https');
-const admin = require('firebase-admin');
+// firebase-admin 14 has only the modular API (admin.auth() no longer exists).
+const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const { makeHandler } = require('./handler');
 const settings = require('./settings.json');
 
-admin.initializeApp();
+initializeApp();
+const verifyIdToken = (token) => getAuth().verifyIdToken(token);
+exports.verifyIdToken = verifyIdToken; // exported for tests
 
 // No `invoker` option on purpose. Firebase Hosting must be able to call this function without Google Cloud
 // credentials; the usual way (granting the invoker role to "allUsers") is blocked in organizations that enforce
@@ -15,7 +19,7 @@ admin.initializeApp();
 exports.pegasusData = onRequest(
   { region: settings.region, memory: '512MiB', maxInstances: 10 },
   makeHandler({
-    verifyIdToken: (token) => admin.auth().verifyIdToken(token),
+    verifyIdToken,
     allowedDomain: settings.allowedDomain,
     dataPath: path.join(__dirname, 'pegasus_data.json'),
   })
