@@ -98,7 +98,7 @@ public), and everything built for Firebase goes to `output/firebase/` (also git-
    console for the same project: APIs & Services → OAuth consent screen → set **User type: Internal**. Then
    non-company Google accounts can't even complete sign-in (the function already refuses them either way).
 5. **Install the tools** on the computer that runs the deploy:
-   - Node.js 20 or newer: <https://nodejs.org>
+   - Node.js 22 or newer (LTS): <https://nodejs.org>. The server function runs on Node.js 24.
    - The Firebase CLI: `npm install -g firebase-tools`, then `firebase login`
 6. **Fill in `data/firebase_settings.json`** (created on the first run if missing):
 

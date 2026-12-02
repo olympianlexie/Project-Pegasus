@@ -81,9 +81,14 @@ def main(argv=None) -> int:
         return 0
 
     fn = site / "functions"
-    if not (fn / "node_modules" / "firebase-functions").exists():
+    try:
+        # Always run: it is quick when nothing changed, and picks up new library versions in package.json.
         _run(["npm", "install", "--omit=dev", "--no-audit", "--no-fund"], cwd=fn)
-    _run(["firebase", "deploy", "--only", "hosting,functions", "--project", settings["project_id"]], cwd=site)
+        _run(["firebase", "deploy", "--only", "hosting,functions", "--project", settings["project_id"]], cwd=site)
+    except subprocess.CalledProcessError as e:
+        print(f"\nDeploy stopped: '{' '.join(str(x) for x in e.cmd[:3])} …' failed (exit code {e.returncode}). "
+              "The reason is in the Firebase/npm messages above.", file=sys.stderr)
+        return 1
     pid = settings["project_id"]
     print(f"\nDeployed. Open https://{pid}.web.app and sign in with your @{settings['allowed_domain']} Google account.")
     return 0
