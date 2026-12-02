@@ -34,3 +34,27 @@ def test_data_function_access_rules():
     fn = Path(firebase_site.HERE) / "functions"
     r = subprocess.run(["node", "--test", "handler.test.js"], cwd=fn, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_build_dir_avoids_ampersand_paths_on_windows(tmp_path, monkeypatch):
+    from pegasus import deploy
+    monkeypatch.setattr(firebase_site, "SITE_DIR", Path("/Users/NAME&ID/Downloads/P/output/firebase"))
+    monkeypatch.setenv("SystemDrive", str(tmp_path))
+    got = deploy.site_dir({}, windows=True)
+    assert "&" not in str(got) and got.name == "pegasus-firebase" and got.exists()
+    assert deploy.site_dir({}, windows=False) == firebase_site.SITE_DIR          # other systems: unchanged
+    assert deploy.site_dir({"build_dir": str(tmp_path / "x")}, windows=True) == tmp_path / "x"
+
+
+def test_live_check_needs_a_json_401(monkeypatch):
+    import urllib.error
+    from pegasus import deploy
+
+    def fake(code, ctype):
+        def opener(url, timeout):
+            raise urllib.error.HTTPError(url, code, "x", {"Content-Type": ctype}, None)
+        return opener
+    monkeypatch.setattr(deploy.urllib.request, "urlopen", fake(401, "application/json; charset=utf-8"))
+    assert deploy.check_live("p", tries=1)[0]
+    monkeypatch.setattr(deploy.urllib.request, "urlopen", fake(404, "text/html"))
+    assert not deploy.check_live("p", tries=1, wait=0)[0]

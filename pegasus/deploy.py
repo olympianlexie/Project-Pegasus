@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import os
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from . import build_map, config, export_kmz, firebase_site, pipeline, relocate, report_excel, validate
@@ -37,13 +41,61 @@ def _firebase_cmd() -> list[str]:
                      "then sign in (see README, Firebase site).")
 
 
+# Characters that break Windows .cmd launchers (npm's firebase.cmd, node_modules/.bin/*.cmd) when they appear
+# in a folder path, e.g. a user folder named "NAME&ID".
+_UNSAFE = set('&^%!()<>|"')
+
+
+def site_dir(settings: dict, windows: bool | None = None) -> Path:
+    """Where to build the Firebase site. On Windows, a path with characters such as '&' makes the Firebase CLI
+    fail while analysing the function, so build in a plain folder instead."""
+    if str(settings.get("build_dir", "")).strip():
+        return Path(settings["build_dir"]).expanduser()
+    default = firebase_site.SITE_DIR
+    windows = (os.name == "nt") if windows is None else windows
+    if not windows or not (_UNSAFE & set(str(default))):
+        return default
+    drive = os.environ.get("SystemDrive", "C:") + "\\"
+    for cand in (Path(drive) / "pegasus-firebase",
+                 Path(os.environ.get("PUBLIC", drive + "Users\\Public")) / "pegasus-firebase"):
+        if _UNSAFE & set(str(cand)):
+            continue
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            return cand
+        except OSError:
+            continue
+    raise SystemExit(f"The project folder path ({default}) contains characters such as '&' that break the Firebase "
+                     "tools on Windows. Add \"build_dir\": \"C:\\\\some-plain-folder\" to data/firebase_settings.json.")
+
+
+def check_live(project_id: str, tries: int = 6, wait: int = 15) -> tuple[bool, str]:
+    """The deployed data function must refuse an unsigned request with 401 (JSON). Anything else means the
+    function isn't deployed or the hosting rewrite isn't live yet."""
+    url = f"https://{project_id}.web.app/api/data"
+    last = ""
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                last = f"HTTP {r.status} (expected 401)"
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and "json" in (e.headers.get("Content-Type") or ""):
+                return True, "the data function answers and refuses unsigned requests"
+            last = f"HTTP {e.code}"
+        except OSError as e:
+            last = str(e)
+        if i < tries - 1:
+            time.sleep(wait)
+    return False, last
+
+
 def _run(cmd: list[str], cwd) -> None:
     if cmd[0] == "firebase":
         full = _firebase_cmd() + cmd[1:]
     else:
         exe = shutil.which(cmd[0])
         if not exe:
-            hint = {"npm": "Install Node.js 20 or newer from https://nodejs.org"}.get(cmd[0], "")
+            hint = {"npm": "Install Node.js 22 or newer (LTS) from https://nodejs.org"}.get(cmd[0], "")
             raise SystemExit(f"'{cmd[0]}' was not found. {hint}")
         full = [exe, *cmd[1:]]
     print("$ " + " ".join(cmd), flush=True)
@@ -75,7 +127,7 @@ def main(argv=None) -> int:
         report_excel.write_nap_workbook(ds, out / "Pegasus_NAP_Table.xlsx")
         export_kmz.export(ds, reloc, out / "google_earth")
 
-    site = firebase_site.build(ds, reloc, settings)
+    site = firebase_site.build(ds, reloc, settings, site_dir(settings))
     print(f"\nBuilt the Firebase site in {site}")
     if args.build_only:
         return 0
@@ -90,7 +142,15 @@ def main(argv=None) -> int:
               "The reason is in the Firebase/npm messages above.", file=sys.stderr)
         return 1
     pid = settings["project_id"]
-    print(f"\nDeployed. Open https://{pid}.web.app and sign in with your @{settings['allowed_domain']} Google account.")
+    print("\nChecking the live site…", flush=True)
+    ok, detail = check_live(pid)
+    if not ok:
+        print(f"\nThe deploy command finished, but https://{pid}.web.app/api/data is not working ({detail}).\n"
+              "Scroll up for an error from Firebase (for example while 'analyzing source code'), fix it, and run the "
+              "deploy again.", file=sys.stderr)
+        return 1
+    print(f"\nDeployed and checked: {detail}.\n"
+          f"Open https://{pid}.web.app and sign in with your @{settings['allowed_domain']} Google account.")
     return 0
 
 
