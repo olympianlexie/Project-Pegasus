@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const { onRequest } = require('firebase-functions/v2/https');
-// firebase-admin 14 has only the modular API (admin.auth() no longer exists).
+// firebase-admin 14 has only the modular API: the old namespaced auth call no longer exists.
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { makeHandler } = require('./handler');
