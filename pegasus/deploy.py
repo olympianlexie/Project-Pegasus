@@ -13,18 +13,41 @@ import argparse
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from . import build_map, config, export_kmz, firebase_site, pipeline, relocate, report_excel, validate
 
 
+def _firebase_cmd() -> list[str]:
+    """How to start the Firebase CLI. Prefer running its JavaScript entry point with Node directly: on Windows
+    the npm launcher (firebase.cmd) breaks when the user folder name contains '&' or similar characters."""
+    node, npm = shutil.which("node"), shutil.which("npm")
+    if node and npm:
+        try:
+            root = subprocess.run([npm, "root", "-g"], capture_output=True, text=True, check=True).stdout.strip()
+            js = Path(root) / "firebase-tools" / "lib" / "bin" / "firebase.js"
+            if js.exists():
+                return [node, str(js)]
+        except (subprocess.CalledProcessError, OSError):
+            pass
+    exe = shutil.which("firebase")
+    if exe:
+        return [exe]
+    raise SystemExit("The Firebase CLI was not found. Install it with: npm install -g firebase-tools   "
+                     "then sign in (see README, Firebase site).")
+
+
 def _run(cmd: list[str], cwd) -> None:
-    exe = shutil.which(cmd[0])
-    if not exe:
-        hint = {"firebase": "Install it with: npm install -g firebase-tools   then run: firebase login",
-                "npm": "Install Node.js 20 or newer from https://nodejs.org"}.get(cmd[0], "")
-        raise SystemExit(f"'{cmd[0]}' was not found. {hint}")
+    if cmd[0] == "firebase":
+        full = _firebase_cmd() + cmd[1:]
+    else:
+        exe = shutil.which(cmd[0])
+        if not exe:
+            hint = {"npm": "Install Node.js 20 or newer from https://nodejs.org"}.get(cmd[0], "")
+            raise SystemExit(f"'{cmd[0]}' was not found. {hint}")
+        full = [exe, *cmd[1:]]
     print("$ " + " ".join(cmd), flush=True)
-    subprocess.run([exe, *cmd[1:]], cwd=cwd, check=True)
+    subprocess.run(full, cwd=cwd, check=True)
 
 
 def main(argv=None) -> int:
