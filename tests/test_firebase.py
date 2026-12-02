@@ -1,0 +1,36 @@
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from pegasus import build_map, firebase_site
+
+
+def test_firebase_page_has_sign_in_and_no_data():
+    gate = (firebase_site.HERE / "gate.html").read_text(encoding="utf-8")
+    html = build_map.render_html(gate, head_extra='<meta name="pegasus-domain" content="example.com">')
+    assert 'id="gate"' in html and 'src="login.js"' in html
+    assert 'id="pegasus-data"' not in html and "__DATA" not in html
+    assert '<meta name="pegasus-domain" content="example.com">' in html
+
+
+def test_settings_must_be_filled(tmp_path, monkeypatch):
+    f = tmp_path / "firebase_settings.json"
+    monkeypatch.setattr(firebase_site, "SETTINGS_FILE", f)
+    with pytest.raises(SystemExit):          # first run creates the template
+        firebase_site.load_settings()
+    assert json.loads(f.read_text())["project_id"] == ""
+    with pytest.raises(SystemExit):          # still empty
+        firebase_site.load_settings()
+    f.write_text(json.dumps({"project_id": "p", "allowed_domain": "@Example.COM"}))
+    s = firebase_site.load_settings()
+    assert s["allowed_domain"] == "example.com" and s["region"] == "asia-southeast1"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js not installed")
+def test_data_function_access_rules():
+    fn = Path(firebase_site.HERE) / "functions"
+    r = subprocess.run(["node", "--test", "handler.test.js"], cwd=fn, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

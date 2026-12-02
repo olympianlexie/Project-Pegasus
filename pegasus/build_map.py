@@ -154,18 +154,33 @@ def _inline_css() -> str:
     return css + "\n" + (VENDOR / "MarkerCluster.css").read_text(encoding="utf-8")
 
 
-def build(ds, reloc: dict, out_path: Path) -> Path:
-    data = json.dumps(payload(ds, reloc), ensure_ascii=False, separators=(",", ":"))
-    data = data.replace("</", "<\\/")
+DATA_TAG = '<script type="application/json" id="pegasus-data">__DATA__</script>'
+
+
+def render_html(data_block: str, head_extra: str = "") -> str:
+    """The map page. data_block replaces the embedded-data script tag (the Firebase site puts its
+    sign-in screen there instead); head_extra is added at the end of <head>."""
     libs = "\n".join((VENDOR / f).read_text(encoding="utf-8")
                      for f in ["leaflet.js", "leaflet.markercluster.js", "leaflet-heat.js"])
     html = (TEMPLATES / "map.html").read_text(encoding="utf-8")
-    html = (html.replace("/*__VENDOR_CSS__*/", _inline_css())
+    assert DATA_TAG in html
+    html = (html.replace(DATA_TAG, "__DATA_BLOCK__")
+                .replace("</head>", "__HEAD_EXTRA__</head>")
+                .replace("/*__VENDOR_CSS__*/", _inline_css())
                 .replace("/*__APP_CSS__*/", (TEMPLATES / "app.css").read_text(encoding="utf-8"))
                 .replace("/*__VENDOR_JS__*/", libs)
                 .replace("/*__APP_JS__*/", (TEMPLATES / "app.js").read_text(encoding="utf-8"))
-                .replace("__TITLE__", config.MAP_TITLE)
-                .replace("__DATA__", data))
+                .replace("__TITLE__", config.MAP_TITLE))
+    return html.replace("__HEAD_EXTRA__", head_extra).replace("__DATA_BLOCK__", data_block)
+
+
+def payload_json(ds, reloc: dict) -> str:
+    return json.dumps(payload(ds, reloc), ensure_ascii=False, separators=(",", ":"))
+
+
+def build(ds, reloc: dict, out_path: Path) -> Path:
+    data = payload_json(ds, reloc).replace("</", "<\\/")
+    html = render_html(DATA_TAG.replace("__DATA__", data))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")
     return out_path

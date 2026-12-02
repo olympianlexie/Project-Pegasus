@@ -1,8 +1,9 @@
-/* Project Pegasus map. Data comes from the JSON block written by pegasus/build_map.py. */
+/* Project Pegasus map. Data comes from the JSON block written by pegasus/build_map.py, or, on the
+   Firebase site, from the signed-in data request (firebase-login.js calls window.pegasusStart). */
 (function () {
   'use strict';
 
-  var D = JSON.parse(document.getElementById('pegasus-data').textContent);
+  function start(D) {
   var M = D.meta, N = D.naps, LV = M.levels, F = M.flags;
   var COL = LV.map(function (l) { return M.colors[l]; });
   var NN = N.id.length;
@@ -68,8 +69,8 @@
     map.addLayer(offlineBase);
     var d = document.createElement('div');
     d.className = 'tilenote';
-    d.innerHTML = '<button class="tilenote-x" aria-label="Close">&times;</button>Street and satellite maps can\'t load in this view, ' +
-      'so the built-in barangay map is shown instead. For street and satellite maps, open the downloaded map file in Chrome or Edge.';
+    d.innerHTML = '<button class="tilenote-x" aria-label="Close">&times;</button>Street and satellite maps can\'t load right now, so the built-in barangay map ' +
+      'is shown instead. Check the internet connection. (In the claude.ai preview link they never load: use the website or the map file.)';
     d.querySelector('button').addEventListener('click', function () { d.remove(); });
     document.getElementById('map').appendChild(d);
     tileNote = d;
@@ -685,4 +686,9 @@
   applyFilters();
   refreshPlaces();
   window.pegasus = { map: map, cluster: cluster, state: state, applyFilters: applyFilters, gotoNap: gotoNap, napIndex: napIndex, data: D };
+  }
+
+  var embedded = document.getElementById('pegasus-data');
+  if (embedded) start(JSON.parse(embedded.textContent));
+  else window.pegasusStart = start;
 })();

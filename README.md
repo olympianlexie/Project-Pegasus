@@ -12,6 +12,7 @@ One command builds everything from the raw port export:
 | `output/Pegasus_Relocation_Plan.xlsx` | Relocation recommendations, "sell from existing" list, hotspots, summaries, data-quality and reconciliation sheets. |
 | `output/Pegasus_NAP_Table.xlsx` | One row per NAP, plus OLT, PON, municipality and barangay tables. |
 | `output/validation_report.txt` | The validation report printed on every run. |
+| `output/firebase/` | The Firebase website (built by `python -m pegasus.deploy`, see "Firebase site"). |
 
 > **This repository is public.** The exports and every output contain customer account numbers and network
 > locations, so `data/` and `output/` are git-ignored. Never commit them. Share outputs through your usual
@@ -71,6 +72,63 @@ ABC001-OLT-01,14.2101,121.1650
 
 `data/lcp_sites.csv` (`Lcp Id,Latitude,Longitude`) does the same for LCPs (used for the "LCP to target" distance).
 Listed sites override the centroids; others stay approximate.
+
+## Firebase site (company sign-in)
+
+The map can be published as a website that only company Google accounts can open:
+
+- The public page holds **no network data**: only the map program and a sign-in screen.
+- After Google sign-in, a server-side function (`pegasusData`) checks that the account is a **verified address
+  of the allowed domain** and only then sends the data. Everyone else gets "not allowed". The browser check is
+  for messages only; the function is what enforces access.
+- Street map, satellite and satellite with labels all work, unlike the claude.ai preview link.
+
+The project ID and allowed domain live in `data/firebase_settings.json` (git-ignored, since this repository is
+public), and everything built for Firebase goes to `output/firebase/` (also git-ignored).
+
+### One-time setup
+
+1. **Create the Firebase project** at <https://console.firebase.google.com> (Add project). Google Analytics is not
+   needed.
+2. **Switch it to the Blaze plan** (Upgrade, bottom left). Server-side functions need it. This map's traffic stays
+   well inside the free allowance; add a small budget alert in the billing settings anyway.
+3. **Turn on Google sign-in**: Build → Authentication → Get started → Sign-in method → Google → Enable → pick a
+   support email → Save.
+4. **Optional, recommended: allow only company accounts at the Google sign-in screen too.** In the Google Cloud
+   console for the same project: APIs & Services → OAuth consent screen → set **User type: Internal**. Then
+   non-company Google accounts can't even complete sign-in (the function already refuses them either way).
+5. **Install the tools** on the computer that runs the deploy:
+   - Node.js 20 or newer: <https://nodejs.org>
+   - The Firebase CLI: `npm install -g firebase-tools`, then `firebase login`
+6. **Fill in `data/firebase_settings.json`** (created on the first run if missing):
+
+```json
+{
+  "project_id": "your-firebase-project-id",
+  "allowed_domain": "your-company-domain.com",
+  "region": "asia-southeast1"
+}
+```
+
+### Deploy, and every data update after that
+
+Put the new exports in `data/` and run:
+
+```bash
+python -m pegasus.deploy
+```
+
+It rebuilds everything, stops if a validation check fails, and deploys the site and the data function. The first
+deploy asks to enable a few Google Cloud APIs and takes several minutes; later ones take a minute or two. Then open
+`https://<project-id>.web.app` and sign in.
+
+`python -m pegasus.deploy --build-only` builds `output/firebase/` without deploying.
+
+### Background maps on the website
+
+The street map is OpenStreetMap's public tile server, which is fine for light internal use as long as its credit
+line stays visible. Esri satellite imagery for business use normally needs a free ArcGIS developer account and API
+key; add one if Esri asks you to.
 
 ## Settings
 
@@ -188,6 +246,8 @@ pegasus/
   report_excel.py  Excel workbooks
   validate.py      validation report
   run.py           the one command
+  deploy.py        build and deploy the Firebase site
+  firebase_site.py Firebase site builder (firebase/ holds the sign-in page and the data function)
   vendor/          Leaflet 1.9.4, Leaflet.markercluster 1.5.3, Leaflet.heat 0.2.0 (inlined into the map)
 boundaries/        Laguna municipality + barangay polygons (PSGC 3Q 2026) and name aliases
 tests/             unit tests, a synthetic relocation scenario, and snapshot checks
