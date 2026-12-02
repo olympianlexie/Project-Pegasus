@@ -1,0 +1,14 @@
+#gate { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); padding: 16px; }
+#gate[hidden] { display: none; }
+.gate-card { width: min(380px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 24px; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.gate-title { font-size: 20px; font-weight: 700; }
+.gate-sub { color: var(--muted); margin-bottom: 14px; }
+.gate-msg { margin: 0 0 14px; min-height: 2.8em; }
+.gate-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.gate-btn { padding: 8px 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
+.gate-note { color: var(--muted); font-size: 12px; margin: 16px 0 0; }
+#gate[data-state="denied"] .gate-msg, #gate[data-state="error"] .gate-msg { color: var(--risk); }
+.signedin { margin-bottom: 6px; }
