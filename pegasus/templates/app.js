@@ -79,7 +79,11 @@
     return L.tileLayer(url, { maxZoom: 20, maxNativeZoom: 19, attribution: attr || '' })
       .on('tileerror', onTileError).on('tileload', function () { tilesLoaded++; });
   };
+  // Esri street map is the default: OpenStreetMap's volunteer-run tile server blocks requests that don't name
+  // the site they come from (e.g. this page opened as a file) and asks heavy/commercial users to go elsewhere.
   var bases = {
+    'Street map (Esri)': tile('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      'Tiles &copy; Esri, HERE, Garmin, USGS, OpenStreetMap contributors'),
     'Street map (OpenStreetMap)': tile('https://tile.openstreetmap.org/{z}/{x}/{y}.png', '&copy; OpenStreetMap contributors'),
     'Satellite (Esri)': tile('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', esriAttr),
     'Satellite + roads & labels (Esri)': L.layerGroup([
@@ -101,7 +105,7 @@
       style: function () { return { color: cssVar('--land-edge'), weight: 1.6, fill: false }; } })
   ]);
   bases['Barangay map (built in, works offline)'] = offlineBase;
-  bases['Street map (OpenStreetMap)'].addTo(map);
+  bases['Street map (Esri)'].addTo(map);
   // Vector layers use SVG: the empty parts of each layer let clicks through to the layers below
   // (a canvas layer would swallow every click under it).
   pane('choro', 350); pane('outline', 360); pane('hot', 390); pane('reloc', 450); pane('labels', 640);
@@ -317,6 +321,7 @@
   function refreshPlaces() {
     placeLayer.clearLayers();
     if (!map.hasLayer(placeLayer)) return;
+    if (map.getZoom() < 10) return; // too far out: names would pile on top of each other
     if (map.getZoom() < PLACE_ZOOM) {
       D.places.m.forEach(function (p) { placeLayer.addLayer(placeLabel(p[1], p[2], p[0], 'place-muni')); });
     } else {

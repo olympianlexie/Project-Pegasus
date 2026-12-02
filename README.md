@@ -140,9 +140,10 @@ deploy asks to enable a few Google Cloud APIs and takes several minutes; later o
 
 ### Background maps on the website
 
-The street map is OpenStreetMap's public tile server, which is fine for light internal use as long as its credit
-line stays visible. Esri satellite imagery for business use normally needs a free ArcGIS developer account and API
-key; add one if Esri asks you to.
+The default street map and the satellite views come from Esri; Esri asks business users to have a free ArcGIS
+account and API key, so add one if Esri asks. "Street map (OpenStreetMap)" is also offered: OpenStreetMap's
+volunteer-run server only accepts requests that say which site they come from (the website sends its address;
+the map opened as a file can't, so OpenStreetMap stays blank there) and discourages heavy business use.
 
 ## Settings
 

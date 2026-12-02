@@ -60,7 +60,9 @@ def build(ds, reloc: dict, settings: dict, out_dir: Path = SITE_DIR) -> Path:
         {"key": "X-Robots-Tag", "value": "noindex, nofollow"},
         {"key": "Cache-Control", "value": "no-cache"},
         {"key": "X-Frame-Options", "value": "DENY"},
-        {"key": "Referrer-Policy", "value": "same-origin"},
+        # Map tile servers (OpenStreetMap in particular) refuse requests that don't say which site they come from;
+        # this sends only the site's origin to other sites, never page paths.
+        {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
         {"key": "X-Content-Type-Options", "value": "nosniff"},
     ]
     (out_dir / "firebase.json").write_text(json.dumps({
